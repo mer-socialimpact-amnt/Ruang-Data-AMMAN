@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { getAppUser } from '@/lib/auth';
-import { SCHEMA, TABLES, pkOf, q } from '@/lib/schema';
+import { ADMIN_ONLY_COLS, SCHEMA, TABLES, pkOf, q } from '@/lib/schema';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -21,6 +21,7 @@ export async function GET() {
     all[t] = r.rows;
   }
   if (user.role === 'mitra') restrictToMitra(all, user.mitra_id);
+  if (user.role !== 'admin') for (const [t, cs] of Object.entries(ADMIN_ONLY_COLS)) for (const r of all[t] || []) for (const c of cs) r[c] = null;
   const data: Record<string, { cols: string[]; rows: unknown[][] }> = {};
   for (const t of TABLES) {
     const cols = SCHEMA[t].cols.map((c) => c.name);
