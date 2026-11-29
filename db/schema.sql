@@ -445,7 +445,6 @@ CREATE TABLE IF NOT EXISTS si.epp_kegiatan (
   kabupaten text,
   kecamatan text,
   wilayah_id text REFERENCES si.ref_wilayah(wilayah_id),
-  region text,
   ring text CHECK (ring IN ('ring_1', 'ring_2', 'ring_3')),
   inisiator text,
   jumlah_relawan integer NOT NULL,
@@ -459,7 +458,6 @@ COMMENT ON COLUMN si.epp_kegiatan.tanggal IS 'Tanggal kegiatan.';
 COMMENT ON COLUMN si.epp_kegiatan.domain IS 'Bidang kegiatan.';
 COMMENT ON COLUMN si.epp_kegiatan.level IS 'Cakupan wilayah kegiatan.';
 COMMENT ON COLUMN si.epp_kegiatan.wilayah_id IS 'Kecamatan/kabupaten di referensi wilayah (bila cocok).';
-COMMENT ON COLUMN si.epp_kegiatan.region IS 'Kode region internal (SKK, MLK, JRW, KSB, KS, EXP, …).';
 COMMENT ON COLUMN si.epp_kegiatan.inisiator IS 'Departemen/pihak pengusul.';
 COMMENT ON COLUMN si.epp_kegiatan.jumlah_relawan IS 'Jumlah relawan karyawan yang terlibat.';
 COMMENT ON COLUMN si.epp_kegiatan.jam_relawan IS 'Total jam relawan (volunteer hours).';
@@ -550,10 +548,32 @@ CREATE TABLE IF NOT EXISTS si.internship (
   telepon text,
   peserta_id text REFERENCES si.peserta(peserta_id),
   catatan text,
+  status_mcu text CHECK (status_mcu IN ('selesai')),
+  status_brms text CHECK (status_brms IN ('selesai')),
+  status_di_lokasi text CHECK (status_di_lokasi IN ('selesai')),
+  lokasi_tinggal text,
+  fasilitas_kamar text,
+  keterangan text,
+  registrasi_laptop boolean,
+  registrasi_wifi boolean,
+  ukuran_sepatu text,
+  pelatihan_belum_selesai text,
+  nomor_brms text,
+  perpanjangan_badge text,
+  pengembalian_badge text,
+  tanggal_penyerahan_badge date,
+  nim text,
+  alamat_ktp text,
+  tindak_lanjut_kesehatan text,
+  surat_balasan text,
+  kontrak text,
+  nda text,
+  konflik_kepentingan text,
   PRIMARY KEY (magang_id)
 );
 COMMENT ON TABLE si.internship IS 'Program magang (PKL/penelitian): satu baris per penempatan magang.';
 COMMENT ON COLUMN si.internship.batch IS 'Nomor batch.';
+COMMENT ON COLUMN si.internship.tahun IS 'Kolom Tahun muncul dua kali di raw data dengan isi identik.';
 COMMENT ON COLUMN si.internship.id_badge IS 'Nomor ID badge.';
 COMMENT ON COLUMN si.internship.institusi IS 'Universitas/sekolah asal.';
 COMMENT ON COLUMN si.internship.area_kerja IS 'Area penempatan.';
@@ -561,6 +581,18 @@ COMMENT ON COLUMN si.internship.pembimbing IS 'PIC/pembimbing di AMMAN.';
 COMMENT ON COLUMN si.internship.pelatihan_k3 IS 'Pelatihan K3 yang diikuti.';
 COMMENT ON COLUMN si.internship.nilai_akhir IS '0–100.';
 COMMENT ON COLUMN si.internship.peserta_id IS 'Tautan opsional ke master peserta bila orangnya juga penerima manfaat pilar.';
+COMMENT ON COLUMN si.internship.status_mcu IS 'Medical check-up.';
+COMMENT ON COLUMN si.internship.status_di_lokasi IS 'Sudah tiba di lokasi.';
+COMMENT ON COLUMN si.internship.fasilitas_kamar IS 'Fasilitas / nomor kamar.';
+COMMENT ON COLUMN si.internship.keterangan IS 'Keterangan penempatan.';
+COMMENT ON COLUMN si.internship.nomor_brms IS 'Nomor BRMS (kolom sumber berjudul "Tidak Ada BRMS").';
+COMMENT ON COLUMN si.internship.perpanjangan_badge IS 'Nomor permintaan perpanjangan badge.';
+COMMENT ON COLUMN si.internship.pengembalian_badge IS 'Nomor permintaan pengembalian badge.';
+COMMENT ON COLUMN si.internship.nim IS 'Nomor induk mahasiswa/siswa.';
+COMMENT ON COLUMN si.internship.alamat_ktp IS 'Data pribadi: hanya admin.';
+COMMENT ON COLUMN si.internship.tindak_lanjut_kesehatan IS 'Data kesehatan (UU PDP): hanya admin.';
+COMMENT ON COLUMN si.internship.surat_balasan IS 'Nomor surat balasan.';
+COMMENT ON COLUMN si.internship.konflik_kepentingan IS 'Pihak terkait konflik kepentingan.';
 
 CREATE TABLE IF NOT EXISTS si.log_isu_data (
   isu_id text,
