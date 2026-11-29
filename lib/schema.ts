@@ -11,4 +11,7 @@ export const q = (ident: string) => {
 };
 
 /** Tabel yang hanya boleh diubah admin */
+/** Kolom data pribadi sensitif yang hanya boleh dibaca/diubah admin */
+export const ADMIN_ONLY_COLS: Record<string, string[]> = { internship: ['alamat_ktp', 'tindak_lanjut_kesehatan'] };
+
 export const ADMIN_TABLES = new Set(['ref_pilihan', 'ref_ppm_area', 'ref_program', 'ref_wilayah', 'asumsi_penghasilan', 'mitra', 'mitra_kontak', 'konversi_program_lama']);
