@@ -2462,16 +2462,6 @@
     "label": "Wilayah"
    },
    {
-    "name": "region",
-    "typ": "text",
-    "pk": false,
-    "fk": null,
-    "req": false,
-    "enum": null,
-    "desc": "Kode region internal (SKK, MLK, JRW, KSB, KS, EXP, …).",
-    "label": "Region"
-   },
-   {
     "name": "ring",
     "typ": "text",
     "pk": false,
@@ -2882,7 +2872,7 @@
     "fk": null,
     "req": false,
     "enum": null,
-    "desc": "",
+    "desc": "Kolom Tahun muncul dua kali di raw data dengan isi identik.",
     "label": "Tahun"
    },
    {
@@ -2903,7 +2893,7 @@
     "req": false,
     "enum": null,
     "desc": "Nomor ID badge.",
-    "label": "ID badge"
+    "label": "No. badge ID"
    },
    {
     "name": "nama",
@@ -3174,6 +3164,216 @@
     "enum": null,
     "desc": "",
     "label": "Catatan"
+   },
+   {
+    "name": "status_mcu",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": "status_onboarding",
+    "desc": "Medical check-up.",
+    "label": "Status MCU"
+   },
+   {
+    "name": "status_brms",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": "status_onboarding",
+    "desc": "",
+    "label": "Status BRMS"
+   },
+   {
+    "name": "status_di_lokasi",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": "status_onboarding",
+    "desc": "Sudah tiba di lokasi.",
+    "label": "Di lokasi"
+   },
+   {
+    "name": "lokasi_tinggal",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "",
+    "label": "Lokasi tinggal"
+   },
+   {
+    "name": "fasilitas_kamar",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "Fasilitas / nomor kamar.",
+    "label": "Fasilitas / no. kamar"
+   },
+   {
+    "name": "keterangan",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "Keterangan penempatan.",
+    "label": "Keterangan"
+   },
+   {
+    "name": "registrasi_laptop",
+    "typ": "boolean",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "",
+    "label": "Registrasi laptop"
+   },
+   {
+    "name": "registrasi_wifi",
+    "typ": "boolean",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "",
+    "label": "Registrasi wifi"
+   },
+   {
+    "name": "ukuran_sepatu",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "",
+    "label": "Ukuran sepatu"
+   },
+   {
+    "name": "pelatihan_belum_selesai",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "",
+    "label": "Pelatihan yang belum selesai"
+   },
+   {
+    "name": "nomor_brms",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "Nomor BRMS (kolom sumber berjudul \"Tidak Ada BRMS\").",
+    "label": "No. BRMS"
+   },
+   {
+    "name": "perpanjangan_badge",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "Nomor permintaan perpanjangan badge.",
+    "label": "Perpanjangan badge"
+   },
+   {
+    "name": "pengembalian_badge",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "Nomor permintaan pengembalian badge.",
+    "label": "Pengembalian badge"
+   },
+   {
+    "name": "tanggal_penyerahan_badge",
+    "typ": "date",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "",
+    "label": "Tanggal penyerahan badge"
+   },
+   {
+    "name": "nim",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "Nomor induk mahasiswa/siswa.",
+    "label": "NIM"
+   },
+   {
+    "name": "alamat_ktp",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "Data pribadi: hanya admin.",
+    "label": "Alamat KTP"
+   },
+   {
+    "name": "tindak_lanjut_kesehatan",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "Data kesehatan (UU PDP): hanya admin.",
+    "label": "Tindak lanjut kesehatan (BBC)"
+   },
+   {
+    "name": "surat_balasan",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "Nomor surat balasan.",
+    "label": "Surat balasan"
+   },
+   {
+    "name": "kontrak",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "",
+    "label": "Kontrak"
+   },
+   {
+    "name": "nda",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "",
+    "label": "NDA"
+   },
+   {
+    "name": "konflik_kepentingan",
+    "typ": "text",
+    "pk": false,
+    "fk": null,
+    "req": false,
+    "enum": null,
+    "desc": "Pihak terkait konflik kepentingan.",
+    "label": "Konflik kepentingan"
    }
   ],
   "label": "Peserta Magang"
