@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { PoolClient } from 'pg';
 import { pool } from '@/lib/db';
 import { getAppUser } from '@/lib/auth';
-import { ADMIN_TABLES, SCHEMA, pkOf, q } from '@/lib/schema';
+import { ADMIN_ONLY_COLS, ADMIN_TABLES, SCHEMA, pkOf, q } from '@/lib/schema';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -53,6 +53,7 @@ export async function POST(req: Request) {
       if (o.t === 'log_isu_data' && o.op !== 'up' && user.role !== 'admin') throw new Error('Isu data hanya dapat diubah statusnya');
       const pk = pkOf(o.t);
       const row = o.row || {};
+      if (user.role !== 'admin') for (const c of ADMIN_ONLY_COLS[o.t] || []) delete row[c];
       const vals: Record<string, unknown> = {};
       for (const c of def.cols) if (Object.prototype.hasOwnProperty.call(row, c.name)) {
         try { vals[c.name] = coerce(c.typ, row[c.name]); } catch (e) { throw new Error(`${def.label} · ${c.label}: ${(e as Error).message}`); }
