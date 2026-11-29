@@ -564,36 +564,125 @@ const BULAN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov'
 function fitPage(t, n, per = 50){ if ((STATE.page[t] || 0) * per >= n) STATE.page[t] = 0; }
 function topN(m, n = 10){ return [...m].sort((a, b) => b[1] - a[1]).slice(0, n); }
 
+/* --- EPP: target cakupan wilayah (dapat disesuaikan) --- */
+const EPP_TARGET = [
+  {k:'r1', label:'Ring 1 Batu Hijau', level:'Desa', basis:'Desa di Kec. Maluk, Sekongkang, Jereweh; dideteksi dari nama kegiatan',
+   names:['Maluk','Benete','Bukit Damai','Pasir Putih','Mantun','Sekongkang Atas','Sekongkang Bawah','Tongo','Ai Kangkung','Talonang Baru','Kemuning','Tatar','Beru','Goa','Belo','Dasan Anyar'], kec:false},
+  {k:'r1x', label:'Ring 1 Eksplorasi', level:'Kecamatan', basis:'Kecamatan prioritas eksplorasi (daftar belum ditetapkan di platform)', names:[], kec:true},
+  {k:'r2', label:'Ring 2 KSB', level:'Kecamatan', basis:'Kecamatan KSB di luar Maluk, Sekongkang, Jereweh; dari kolom kecamatan atau nama kegiatan',
+   names:['Taliwang','Brang Ene','Brang Rea','Poto Tano','Seteluk'], kec:true},
+  {k:'r3', label:'Ring 3 Kab. Sumbawa', level:'Kecamatan', basis:'Kecamatan Kab. Sumbawa di Referensi Wilayah; dari kolom kecamatan atau nama kegiatan', names:null, kec:true},
+];
+const reWord = s => new RegExp('(^|[^a-z])' + s.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)');
+function eppCoverage(rows){
+  return EPP_TARGET.map(tg => {
+    const names = tg.names || uniq(DB.ref_wilayah.filter(w => w.level === 'kecamatan' && w.kabupaten === 'Sumbawa').map(w => w.nama)).sort();
+    const hit = names.filter(n => { const re = reWord(n); return rows.some(r => re.test((r.nama_kegiatan || '').toLowerCase()) || (tg.kec && (r.kecamatan || '').toLowerCase() === n.toLowerCase())); });
+    return {...tg, target: names.length, covered: hit.length, gap: names.length - hit.length, miss: names.filter(n => !hit.includes(n))};
+  });
+}
+const eppWil = r => r.level === 'wilayah_eksplorasi' ? 'Wilayah eksplorasi' : r.kecamatan ? r.kecamatan : r.kabupaten ? `Kab. ${r.kabupaten} (kecamatan tidak dicatat)` : 'Tidak tercatat';
+function eppAgg(rows){ const n = rows.length, v = sumOf(rows, 'jumlah_relawan'), h = sumOf(rows, 'jam_relawan'), pm = sumOf(rows, 'penerima_manfaat'); return {n, v, h, pm}; }
+function eppSumTable(groups, total, firstHead){
+  return `<div class="tbl-wrap"><table><thead><tr><th>${esc(firstHead)}</th><th class="num">Kegiatan</th><th class="num">Relawan</th><th class="num">Jam relawan</th><th class="num">Penerima manfaat (orang)</th><th class="num">Porsi kegiatan</th><th class="num">Relawan/kegiatan</th><th class="num">Jam/kegiatan</th></tr></thead><tbody>
+    ${groups.map(([l, a]) => `<tr><td>${esc(l)}</td><td class="num">${fmt(a.n)}</td><td class="num">${fmt(a.v)}</td><td class="num">${fmt(a.h)}</td><td class="num">${fmt(a.pm)}</td><td class="num">${pct(total ? a.n / total : null)}</td><td class="num">${a.n ? fmt(a.v / a.n, 1) : '–'}</td><td class="num">${a.n ? fmt(a.h / a.n, 1) : '–'}</td></tr>`).join('')}
+  </tbody></table></div>`;
+}
 function pEPP(){
   const q = STATE.q.epp || {};
+  const tab = STATE.tab.epp || 'ringkasan';
   const all = DB.epp_kegiatan;
   const years = uniq(all.map(r => (r.tanggal || '').slice(0, 4)).filter(Boolean)).sort();
   const s = (q.s || '').trim().toLowerCase();
   const rows = all.filter(r => (!q.th || (r.tanggal || '').startsWith(q.th)) && (!q.dom || r.domain === q.dom) && (!q.ring || r.ring === q.ring) &&
     (!s || [r.nama_kegiatan, r.inisiator, r.kecamatan, r.kabupaten, r.epp_id].some(v => (v || '').toLowerCase().includes(s))))
     .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''));
-  const vol = sumOf(rows, 'jumlah_relawan'), jam = sumOf(rows, 'jam_relawan'), pm = sumOf(rows, 'penerima_manfaat');
+  const A = eppAgg(rows);
   const r1 = rows.filter(r => r.ring === 'ring_1').length;
-  const dom = [...countBy(rows, r => r.domain || null)].sort((a, b) => b[1] - a[1]).map(([k, n]) => {
-    const rs = rows.filter(r => (r.domain || null) === k); return {l: k ? lbl('epp_domain', k) : 'Tidak tercatat', v: n, txt: `${fmt(n)} keg. · ${fmt(sumOf(rs, 'penerima_manfaat'))} PM`}; });
   const months = uniq(rows.map(r => (r.tanggal || '').slice(0, 7)).filter(Boolean)).sort();
-  const mLab = m => BULAN[+m.slice(5, 7) - 1] + (q.th ? '' : ' ' + m.slice(2, 4));
-  const ringSeries = [['ring_1', '#E9F40B'], ['ring_2', '#403836'], ['ring_3', '#C7BDBA']].map(([k, c]) => ({n: lbl('ring', k), c,
-    vals: Object.fromEntries(months.map(m => [mLab(m), rows.filter(r => (r.tanggal || '').startsWith(m) && r.ring === k).length]))}));
-  const ini = topN(countBy(rows, r => r.inisiator || 'Tidak tercatat')).map(([l, v]) => ({l, v}));
-  const ringPm = (ENUM.ring || []).map(e => ({l: e.label, v: sumOf(rows.filter(r => r.ring === e.kode), 'penerima_manfaat'), c: e.kode === 'ring_1' ? '#E9F40B' : '#403836'}));
-  fitPage('epp_kegiatan', rows.length);
-  return {title: 'Employee Participation Program', crumb: 'Kegiatan relawan karyawan (employee volunteering)', html: `
-    <div class="toolbar">${qSel('epp', 'th', q, years.map(y => [y, 'Tahun ' + y]), 'Semua tahun')}${qSel('epp', 'dom', q, (ENUM.epp_domain || []).map(e => [e.kode, e.label]), 'Semua domain')}${qSel('epp', 'ring', q, (ENUM.ring || []).map(e => [e.kode, e.label]), 'Semua ring')}</div>
-    <div class="kpis">${kpi('Kegiatan', fmt(rows.length), `${fmt(months.length)} bulan aktif`) + kpi('Partisipasi relawan', fmt(vol), 'jumlah keterlibatan karyawan, bukan orang unik') +
-      kpi('Jam relawan', fmt(jam), `rata-rata ${fmt(vol ? jam / vol : 0, 1)} jam per relawan`) + kpi('Penerima manfaat', fmt(pm), `median ${fmt(median(rows.map(r => r.penerima_manfaat)))} per kegiatan · dijumlahkan per kegiatan, orang yang sama bisa terhitung berulang`) +
-      kpi('Kegiatan di Ring 1', pct(rows.length ? r1 / rows.length : null), `${fmt(r1)} kegiatan`) + kpi('Domain kegiatan', fmt(uniq(rows.map(r => r.domain).filter(Boolean)).length), 'bidang berbeda')}</div>
-    <div class="grid g2"><div class="card"><h3>Kegiatan per domain</h3><div class="sub">Jumlah kegiatan · penerima manfaat (PM)</div>${hbars(dom)}</div>
+  const kp = kpi('Kegiatan', fmt(A.n), `${fmt(months.length)} bulan aktif`) + kpi('Partisipasi relawan', fmt(A.v), 'jumlah keterlibatan karyawan, bukan orang unik') +
+    kpi('Volunteer density', A.n ? fmt(A.v / A.n, 1) : '–', 'rata-rata relawan ÷ rata-rata kegiatan (relawan per kegiatan)') +
+    kpi('Jam relawan', fmt(A.h), `rata-rata ${fmt(A.v ? A.h / A.v : 0, 1)} jam per relawan`) +
+    kpi('Penerima manfaat', fmt(A.pm) + ' orang', `median ${fmt(median(rows.map(r => r.penerima_manfaat)))} orang per kegiatan`) +
+    kpi('Kegiatan di Ring 1', pct(A.n ? r1 / A.n : null), `${fmt(r1)} kegiatan`);
+  const tabs = [['ringkasan', 'Ringkasan'], ['bulanan', 'Kinerja bulanan & periode'], ['wilayah', 'Ring & wilayah'], ['kategori', 'Kategori'], ['mutu', 'Kualitas data & cakupan'], ['data', 'Data kegiatan']];
+  let body = '';
+  if (tab === 'ringkasan') {
+    const dom = [...countBy(rows, r => r.domain || null)].sort((a, b) => b[1] - a[1]).map(([k, n]) => {
+      const rs = rows.filter(r => (r.domain || null) === k); return {l: k ? lbl('epp_domain', k) : 'Tidak tercatat', v: n, txt: `${fmt(n)} keg. · ${fmt(sumOf(rs, 'penerima_manfaat'))} orang`}; });
+    const mLab = m => BULAN[+m.slice(5, 7) - 1] + (q.th ? '' : ' ' + m.slice(2, 4));
+    const ringSeries = [['ring_1', '#E9F40B'], ['ring_2', '#403836'], ['ring_3', '#C7BDBA']].map(([k, c]) => ({n: lbl('ring', k), c,
+      vals: Object.fromEntries(months.map(m => [mLab(m), rows.filter(r => (r.tanggal || '').startsWith(m) && r.ring === k).length]))}));
+    const ini = topN(countBy(rows, r => (r.inisiator || 'Tidak tercatat').trim())).map(([l, v]) => ({l, v}));
+    const ringPm = (ENUM.ring || []).map(e => ({l: e.label, v: sumOf(rows.filter(r => r.ring === e.kode), 'penerima_manfaat'), c: e.kode === 'ring_1' ? '#E9F40B' : '#403836', txt: fmt(sumOf(rows.filter(r => r.ring === e.kode), 'penerima_manfaat')) + ' orang'}));
+    body = `<div class="grid g2"><div class="card"><h3>Kegiatan per domain</h3><div class="sub">Jumlah kegiatan · penerima manfaat (orang)</div>${hbars(dom)}</div>
       <div class="card"><h3>Kegiatan per bulan dan ring</h3><div class="sub">Berdasarkan tanggal kegiatan</div>${months.length ? vstack(months.map(mLab), ringSeries) : '<div class="empty">Belum ada data</div>'}</div></div>
-    <div class="grid g2 sect"><div class="card"><h3>Penerima manfaat per ring</h3><div class="sub">Jumlah penerima manfaat langsung</div>${hbars(ringPm)}</div>
-      <div class="card"><h3>Inisiator teratas</h3><div class="sub">Jumlah kegiatan per pengusul</div>${hbars(ini)}</div></div>
-    <div class="card sect"><div class="toolbar" style="margin:0 0 10px">${searchBox('Cari kegiatan, inisiator, atau kecamatan…', q.s || '', 'epp:s')}<span class="sp"></span><span class="count">${fmt(rows.length)} kegiatan</span><button class="btn pri" data-new="epp_kegiatan">${ico('plus')}Kegiatan EPP</button></div>
-      ${genericTable('epp_kegiatan', rows, ['epp_id', 'tanggal', 'nama_kegiatan', 'domain', 'kecamatan', 'ring', 'inisiator', 'jumlah_relawan', 'jam_relawan', 'penerima_manfaat'], {del: true})}</div>`};
+    <div class="grid g2 sect"><div class="card"><h3>Penerima manfaat per ring</h3><div class="sub">Jumlah orang penerima manfaat langsung</div>${hbars(ringPm)}</div>
+      <div class="card"><h3>Inisiator teratas</h3><div class="sub">Jumlah kegiatan per pengusul</div>${hbars(ini)}</div></div>`;
+  } else if (tab === 'bulanan') {
+    const yr = q.th || years[years.length - 1] || String(new Date().getFullYear());
+    const ry = rows.filter(r => (r.tanggal || '').startsWith(yr));
+    let cum = 0;
+    const mon = BULAN.map((b, i) => { const a = eppAgg(ry.filter(r => +(r.tanggal || '').slice(5, 7) === i + 1)); cum += a.n; return {b, a, cum}; });
+    const dt = (m, d) => new Date(+yr, m, d).toLocaleDateString('id-ID', {day: 'numeric', month: 'short', year: 'numeric'});
+    const per = [['Q1', 0, 2], ['Q2', 3, 5], ['Q3', 6, 8], ['Q4', 9, 11], ['Semester 1', 0, 5], ['Semester 2', 6, 11], ['Tahunan', 0, 11]].map(([l, m0, m1]) =>
+      ({l, s: dt(m0, 1), e: dt(m1 + 1, 0), a: eppAgg(ry.filter(r => { const m = +(r.tanggal || '').slice(5, 7) - 1; return m >= m0 && m <= m1; }))}));
+    const colsM = mon.map(m => m.b);
+    body = `<div class="note">Tahun <b>${esc(yr)}</b>${q.th ? '' : ' (tahun terakhir; pilih tahun lain di filter)'}. Volunteer density = relawan ÷ kegiatan.</div>
+    <div class="grid g2"><div class="card"><h3>Kegiatan per bulan</h3><div class="sub">Jumlah kegiatan EPP</div>${vstack(colsM, [{n:'Kegiatan', c:'#403836', vals:Object.fromEntries(mon.map(m => [m.b, m.a.n]))}])}</div>
+      <div class="card"><h3>Relawan per bulan</h3><div class="sub">Partisipasi relawan karyawan</div>${vstack(colsM, [{n:'Relawan', c:'#E9F40B', vals:Object.fromEntries(mon.map(m => [m.b, m.a.v]))}])}</div></div>
+    <div class="card sect"><h3>Kinerja bulanan</h3><div class="sub">Akumulasi kegiatan dihitung sejak Januari</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Bulan</th><th class="num">Kegiatan</th><th class="num">Relawan</th><th class="num">Jam relawan</th><th class="num">Penerima manfaat (orang)</th><th class="num">Volunteer density</th><th class="num">Akumulasi kegiatan</th></tr></thead><tbody>
+      ${mon.map(m => `<tr><td>${m.b}</td><td class="num">${fmt(m.a.n)}</td><td class="num">${fmt(m.a.v)}</td><td class="num">${fmt(m.a.h)}</td><td class="num">${fmt(m.a.pm)}</td><td class="num">${m.a.n ? fmt(m.a.v / m.a.n, 1) : '–'}</td><td class="num">${fmt(m.cum)}</td></tr>`).join('')}
+      </tbody></table></div></div>
+    <div class="card sect"><h3>Ringkasan periode</h3><div class="sub">Triwulan, semester, dan tahunan</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Periode</th><th>Mulai</th><th>Selesai</th><th class="num">Kegiatan</th><th class="num">Relawan</th><th class="num">Jam relawan</th><th class="num">Penerima manfaat (orang)</th><th class="num">Volunteer density</th></tr></thead><tbody>
+      ${per.map(p => `<tr${p.l === 'Tahunan' ? ' style="font-weight:650"' : ''}><td>${p.l}</td><td>${p.s}</td><td>${p.e}</td><td class="num">${fmt(p.a.n)}</td><td class="num">${fmt(p.a.v)}</td><td class="num">${fmt(p.a.h)}</td><td class="num">${fmt(p.a.pm)}</td><td class="num">${p.a.n ? fmt(p.a.v / p.a.n, 1) : '–'}</td></tr>`).join('')}
+      </tbody></table></div></div>`;
+  } else if (tab === 'wilayah') {
+    const ringG = [...(ENUM.ring || []).map(e => [e.label, eppAgg(rows.filter(r => r.ring === e.kode))]), ...(rows.some(r => !r.ring) ? [['Tidak tercatat', eppAgg(rows.filter(r => !r.ring))]] : [])];
+    const wil = [...countBy(rows, eppWil)].sort((a, b) => b[1] - a[1]).map(([k]) => [k, eppAgg(rows.filter(r => eppWil(r) === k))]);
+    body = `<div class="grid g2"><div class="card"><h3>Kegiatan per ring</h3><div class="sub">Jumlah kegiatan</div>${hbars(ringG.map(([l, a]) => ({l, v: a.n, c: l === 'Ring 1' ? '#E9F40B' : '#403836', txt: `${fmt(a.n)} · ${pct(A.n ? a.n / A.n : null)}`})))}</div>
+      <div class="card"><h3>Kegiatan per kecamatan / wilayah</h3><div class="sub">Dari kolom kecamatan, kabupaten, dan level</div>${hbars(wil.map(([l, a]) => ({l, v: a.n, txt: `${fmt(a.n)} · ${pct(A.n ? a.n / A.n : null)}`})))}</div></div>
+    <div class="card sect"><h3>Ringkasan per ring</h3>${eppSumTable(ringG, A.n, 'Ring')}</div>
+    <div class="card sect"><h3>Ringkasan per kecamatan / wilayah</h3><div class="sub">Menggantikan kolom region: wilayah dibaca dari kecamatan dan kabupaten</div>${eppSumTable(wil, A.n, 'Kecamatan / wilayah')}</div>`;
+  } else if (tab === 'kategori') {
+    const cat = (ENUM.epp_domain || []).map(e => [e.label, eppAgg(rows.filter(r => r.domain === e.kode))]).concat(rows.some(r => !r.domain) ? [['Tidak tercatat', eppAgg(rows.filter(r => !r.domain))]] : []);
+    body = `<div class="card"><h3>Kegiatan per kategori</h3><div class="sub">Jumlah kegiatan dan porsi dari seluruh kegiatan</div>${hbars(cat.filter(([, a]) => a.n).sort((x, y) => y[1].n - x[1].n).map(([l, a]) => ({l, v: a.n, txt: `${fmt(a.n)} · ${pct(A.n ? a.n / A.n : null)}`})))}</div>
+    <div class="card sect"><h3>Ringkasan per kategori</h3>${eppSumTable(cat, A.n, 'Kategori')}</div>`;
+  } else if (tab === 'mutu') {
+    const chk = [
+      ['Tanggal kosong', rows.filter(r => !r.tanggal), 'Kegiatan tidak bisa dihitung per bulan/periode', 'Minta inisiator melengkapi tanggal'],
+      ['Kategori (domain) kosong', rows.filter(r => !r.domain), 'Kegiatan tidak bisa dikelompokkan', 'Konfirmasi kategori resmi'],
+      ['Kecamatan kosong (level kecamatan)', rows.filter(r => r.level === 'kecamatan' && !r.kecamatan), 'Lokasi tidak bisa dipetakan sampai kecamatan', 'Lengkapi kecamatan'],
+      ['Ring kosong', rows.filter(r => !r.ring), 'Tidak masuk ringkasan ring', 'Konfirmasi ring'],
+      ['Relawan nol/kosong', rows.filter(r => !r.jumlah_relawan), 'Partisipasi relawan bisa terlalu rendah', 'Cek daftar hadir relawan'],
+      ['Jam relawan nol/kosong', rows.filter(r => !r.jam_relawan), 'Jam relawan bisa terlalu rendah', 'Cek jam dan total jam relawan'],
+      ['Penerima manfaat nol/kosong', rows.filter(r => !r.penerima_manfaat), 'Penerima manfaat bisa terlalu rendah', 'Konfirmasi ada/tidaknya penerima langsung'],
+      ['Penerima manfaat ≥ 50.000 orang', rows.filter(r => (r.penerima_manfaat || 0) >= 50000), 'Kemungkinan jumlah penduduk terdampak, bukan penerima langsung', 'Verifikasi dengan inisiator'],
+    ];
+    const cov = eppCoverage(rows);
+    const ct = cov.filter(c => c.target), tgt = sumOf(ct, 'target'), cv = sumOf(ct, 'covered');
+    body = `<div class="card"><h3>Pemeriksaan kualitas data</h3><div class="sub">Dihitung dari kegiatan sesuai filter</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Pemeriksaan</th><th class="num">Jumlah</th><th>Alasan ditinjau</th><th>Tindak lanjut</th><th>ID kegiatan</th></tr></thead><tbody>
+      ${chk.map(([l, rs, why, act]) => `<tr><td>${esc(l)}</td><td class="num">${rs.length ? `<span class="pill bad">${fmt(rs.length)}</span>` : '0'}</td><td class="small">${esc(why)}</td><td class="small">${esc(act)}</td><td class="small">${rs.slice(0, 6).map(r => `<a data-edit="epp_kegiatan" data-id="${esc(r.epp_id)}">${esc(r.epp_id)}</a>`).join(', ')}${rs.length > 6 ? ' …' : ''}</td></tr>`).join('')}
+      </tbody></table></div></div>
+    <div class="card sect"><h3>Cakupan wilayah EPP</h3><div class="sub">Deteksi otomatis dari nama kegiatan dan kolom kecamatan</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Area</th><th>Level</th><th class="num">Target</th><th class="num">Tercakup</th><th class="num">Cakupan</th><th class="num">Gap</th><th>Belum tercakup</th><th>Dasar</th></tr></thead><tbody>
+      ${cov.map(c => `<tr><td><b>${esc(c.label)}</b></td><td>${esc(c.level)}</td><td class="num">${c.target ? fmt(c.target) : '–'}</td><td class="num">${c.target ? fmt(c.covered) : '–'}</td><td class="num">${c.target ? pct(c.covered / c.target) : '–'}</td><td class="num">${c.target ? (c.gap ? `<span class="pill bad">${fmt(c.gap)}</span>` : '0') : '–'}</td><td class="small">${c.target ? esc(c.miss.join(', ') || '–') : 'Target belum ditetapkan'}</td><td class="small muted">${esc(c.basis)}</td></tr>`).join('')}
+      <tr style="font-weight:650;background:#F6F8D8"><td>Total</td><td></td><td class="num">${fmt(tgt)}</td><td class="num">${fmt(cv)}</td><td class="num">${pct(tgt ? cv / tgt : null)}</td><td class="num">${fmt(tgt - cv)}</td><td colspan="2" class="small muted">Area dengan target yang sudah ditetapkan</td></tr>
+      </tbody></table></div>
+      <div class="note" style="margin-top:10px">Deteksi berbasis kata pada nama kegiatan bersifat indikatif: nama desa yang sama dengan nama kecamatan (mis. Maluk) bisa terhitung dari kegiatan di kecamatannya.</div></div>`;
+  } else {
+    fitPage('epp_kegiatan', rows.length);
+    body = `<div class="card"><div class="toolbar" style="margin:0 0 10px">${searchBox('Cari kegiatan, inisiator, atau kecamatan…', q.s || '', 'epp:s')}<span class="sp"></span><span class="count">${fmt(rows.length)} kegiatan</span><button class="btn pri" data-new="epp_kegiatan">${ico('plus')}Kegiatan EPP</button></div>
+      ${genericTable('epp_kegiatan', rows, ['epp_id', 'tanggal', 'nama_kegiatan', 'domain', 'kecamatan', 'ring', 'inisiator', 'jumlah_relawan', 'jam_relawan', 'penerima_manfaat'], {del: true})}</div>`;
+  }
+  return {title: 'Employee Participation Program', crumb: 'Kegiatan relawan karyawan (employee volunteering)', html: `
+    <div class="toolbar">${qSel('epp', 'th', q, years.map(y => [y, 'Tahun ' + y]), 'Semua tahun')}${qSel('epp', 'dom', q, (ENUM.epp_domain || []).map(e => [e.kode, e.label]), 'Semua domain')}${qSel('epp', 'ring', q, (ENUM.ring || []).map(e => [e.kode, e.label]), 'Semua ring')}<span class="sp"></span>${tab !== 'data' ? `<button class="btn pri" data-new="epp_kegiatan">${ico('plus')}Kegiatan EPP</button>` : ''}</div>
+    <div class="kpis">${kp}</div>
+    <div class="tabs">${tabs.map(([k, n]) => `<a data-tab="epp:${k}" class="${tab === k ? 'on' : ''}">${n}</a>`).join('')}</div>
+    ${body}`};
 }
 
 function pDonasi(){
@@ -1389,13 +1478,15 @@ function bigFkList(fk){
   if (t === 'enrollment') return DB.enrollment.map(e => `<option value="${esc(e.enrollment_id)}">${esc(((IX.peserta.get(e.peserta_id)||{}).nama||'') + ' · ' + e.program_id)}</option>`).join('');
   return DB[t].map(r => `<option value="${esc(r[PK[t][0]])}"></option>`).join('');
 }
+const ADMIN_ONLY = {internship: ['alamat_ktp', 'tindak_lanjut_kesehatan']}; // data pribadi sensitif: hanya admin
+const isAdminUser = () => typeof AUTH === 'undefined' || !AUTH.user || AUTH.user.role === 'admin';
 function openForm(t, row, isNew, pre={}){
   const def = SCHEMA[t]; const r = isNew ? {...pre} : {...row};
   if (isNew) { const pk = PK[t]; if (pk.length === 1 && !/kategori|pendidikan|ppm_area_kode/.test(pk[0])) r[pk[0]] = nextId(t); }
   if (isNew && t === 'enrollment') r.status_partisipasi = r.status_partisipasi || 'terdaftar';
   if (isNew && /tracer|pengukuran/.test(t)) r.putaran = r.putaran || 'tracer_6bln';
   if (isNew && t === 'usaha_omzet_bulanan') { const d = new Date(); r.periode = new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0,10); }
-  const hidden = HIDE[t] || [];
+  const hidden = (HIDE[t] || []).concat(isAdminUser() ? [] : (ADMIN_ONLY[t] || []));
   const fields = def.cols.filter(c => !hidden.includes(c.name)).map(c => {
     const v = r[c.name]; const lock = (c.pk && !isNew) || (c.pk && PK[t].length===1 && isNew && !/kategori|pendidikan|ppm_area_kode/.test(c.name)) || (pre[c.name] != null && c.fk);
     const id = 'f_' + c.name; let input;
